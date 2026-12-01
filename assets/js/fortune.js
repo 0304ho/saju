@@ -1,4 +1,4 @@
-import { dayIdx, SE, EN } from './saju.js';
+import { dayIdx, calcSaju, SE, BE, EN } from './saju.js';
 
 const cache = {};
 export async function load(name) {
@@ -33,12 +33,14 @@ export function todayFortune(me, F, now = new Date()) {
   const seed = hash(dateKey(now) + me.pillars.map(p => p ? p.s + '' + p.b : '').join(''));
   let score = BASE[rel] + (hap ? 8 : 0) - (chung ? 10 : 0) + (seed % 13) - 4;
   score = Math.max(35, Math.min(99, score));
-  const f = F[rel], pick = (arr, k) => arr[(seed >> k) % arr.length];
+  const f = F[rel], pick = (arr, k) => arr[(seed >>> k) % arr.length];
   const luckEl = (SE[me.dm] + 4) % 5;
-  const nums = [...new Set([1 + seed % 45, 1 + (seed >> 7) % 45, 1 + (seed >> 14) % 45])];
+  const nums = [...new Set([1 + seed % 45, 1 + (seed >>> 7) % 45, 1 + (seed >>> 14) % 45])];
   return {
     score, ti, relName: f.name,
     text: { summary: pick(f.summary, 0), money: pick(f.money, 3), love: pick(f.love, 5), work: pick(f.work, 7), health: pick(f.health, 9) },
+    tip: pick(f.tip, 11),
+    note: hap ? '오늘의 일진이 내 일지와 합을 이뤄 사람 운과 마음의 안정이 따르는 날이에요.' : chung ? '오늘의 일진이 내 일지와 충돌해 계획이 흔들리기 쉬워요. 서두르지 말고 한 박자 쉬어 가세요.' : '',
     color: COLORS[luckEl], hex: HEX[luckEl], el: EN[luckEl], nums
   };
 }
@@ -54,4 +56,22 @@ export function luckyDraw(D) {
   while (nums.length < 6) nums.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   const r = a => a[Math.floor(Math.random() * a.length)];
   return { nums: nums.sort((a, b) => a - b), color: r(D.colors), item: r(D.items), number: 1 + Math.floor(Math.random() * 9) };
+}
+
+const isChung = (x, y) => (x - y + 12) % 12 === 6;
+const isHap = (x, y) => HAP.some(([a, b]) => (a === x && b === y) || (a === y && b === x));
+
+// 월별 운세: 해당 연도 각 달 중순의 월주(절기 기준)와 내 일간·일지의 관계
+export function monthFortunes(me, Y, T) {
+  const el = SE[me.dm], myB = me.pillars[2].b, sig = me.pillars.map(p => p ? p.s + '' + p.b : '').join('');
+  return Array.from({ length: 12 }, (_, k) => {
+    const m = k + 1, p = calcSaju(Y, m, 16, 6).pillars[1];
+    const rs = (SE[p.s] - el + 5) % 5, hap = isHap(p.b, myB), chung = isChung(p.b, myB);
+    const seed = hash(`${Y}-${m}-${sig}`);
+    const score = Math.max(40, Math.min(98, BASE[rs] + (hap ? 7 : 0) - (chung ? 9 : 0) + (seed % 11) - 3));
+    return {
+      m, s: p.s, b: p.b, rs, score, text: T.monthly[rs][seed % 2],
+      note: hap ? '이 달의 지지가 내 일지와 합이라 사람 운과 마음의 안정이 따라요.' : chung ? '이 달의 지지가 내 일지와 충이라 계획이 흔들리기 쉬우니 여유를 두세요.' : ''
+    };
+  });
 }

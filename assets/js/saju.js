@@ -33,11 +33,28 @@ export const ADV = [
 export const dayIdx = (y, m, d) =>
   (((Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1900, 0, 1)) / 864e5) + 10) % 60) + 60) % 60;
 
+let TERMS = null;
+export const setTerms = t => { TERMS = t; };
+
+// 절(節) 시각(KST, ms). 정밀 테이블(data/terms.json)이 있으면 사용하고 없으면 근사값. i: 0=소한 … 11=대설
+export function termTs(Y, i) {
+  const n = TERMS && TERMS[Y] && TERMS[Y][i];
+  if (n) return Date.UTC(Y, Math.floor(n / 1e6) - 1, Math.floor(n / 1e4) % 100, Math.floor(n / 100) % 100, n % 100);
+  return Date.UTC(Y, i, TERM[i + 1]);
+}
+// 시간 모름이면 정오, 아니면 해당 시(時)의 중간 시각으로 계산
+export const birthTs = (y, m, d, hb) => Date.UTC(y, m - 1, d) + (hb >= 0 ? hb * 120 + 30 : 720) * 60000;
+
 // hb: 시지 인덱스(0~11), 모르면 -1
 export function calcSaju(y, m, d, hb = -1) {
-  const sy = (m < 2 || (m === 2 && d < 4)) ? y - 1 : y;
+  const bt = birthTs(y, m, d, hb);
+  const sy = bt >= termTs(y, 1) ? y : y - 1;                 // 입춘 기준 연주
   const yi = (((sy - 4) % 60) + 60) % 60, ys = yi % 10, yb = yi % 12;
-  const mb = d >= TERM[m] ? m % 12 : (m - 1) % 12;
+  let mb = 0, best = -Infinity;                               // 직전 절기로 월주 결정
+  for (let Y = y - 1; Y <= y + 1; Y++) for (let i = 0; i < 12; i++) {
+    const t = termTs(Y, i);
+    if (t <= bt && t > best) { best = t; mb = (i + 1) % 12; }
+  }
   const ms = (((ys % 5) * 2 + 2) % 10 + (mb - 2 + 12) % 12) % 10;
   const di = dayIdx(y, m, d), ds = di % 10, db = di % 12;
   const pillars = [
@@ -46,15 +63,47 @@ export function calcSaju(y, m, d, hb = -1) {
   ];
   const cnt = [0, 0, 0, 0, 0];
   pillars.forEach(p => { if (p) { cnt[SE[p.s]]++; cnt[BE[p.b]]++; } });
-  return { pillars, cnt, dm: ds, animal: yb };
+  return { pillars, cnt, dm: ds, animal: yb, bt };
 }
 
-export function summary(r) {
-  const lack = r.cnt.map((c, i) => (c === 0 ? i : -1)).filter(i => i >= 0);
+export function tenGods(r) {
+  const c = [0, 0, 0, 0, 0], me = SE[r.dm];
+  r.pillars.forEach((p, i) => {
+    if (!p) return;
+    if (i !== 2) c[(SE[p.s] - me + 5) % 5]++;
+    c[(BE[p.b] - me + 5) % 5]++;
+  });
+  return c;
+}
+
+// T: data/saju.json
+export function summary(r, T) {
   const mx = r.cnt.indexOf(Math.max(...r.cnt));
+  const lack = r.cnt.map((c, i) => (c === 0 ? i : -1)).filter(i => i >= 0);
+  const gods = tenGods(r), top = gods.indexOf(Math.max(...gods));
+  const mb = r.pillars[1].b;
+  const se = mb >= 2 && mb <= 4 ? 0 : mb >= 5 && mb <= 7 ? 1 : mb >= 8 && mb <= 10 ? 2 : 3;
   return {
-    dmText: DM[r.dm],
-    lackText: lack.length ? lack.map(i => ADV[i]).join(' ') : '다섯 가지 오행이 고루 갖춰진 균형 잡힌 사주예요.',
-    strong: EN[mx]
+    dm: T.dm[r.dm], strong: T.strong[mx],
+    lack: lack.length ? lack.map(i => T.lack[i]) : [T.balance],
+    gods, godText: T.gods[top], godNames: T.godNames, season: T.season[se]
   };
+}
+
+const idx60 = (s, b) => { for (let i = s; i < 60; i += 10) if (i % 12 === b) return i; return 0; };
+
+// 대운: 양년생 남자·음년생 여자는 순행, 그 반대는 역행. 시작 나이는 절기까지 일수÷3
+export function daewoon(y, m, d, gender, r) {
+  const forward = (r.pillars[0].s % 2 === 0) === (gender === 'm');
+  const birth = r.bt, cands = [];
+  for (let Y = y - 1; Y <= y + 1; Y++) for (let i = 0; i < 12; i++) cands.push(termTs(Y, i));
+  const next = Math.min(...cands.filter(t => t > birth)), prev = Math.max(...cands.filter(t => t <= birth));
+  const days = (forward ? next - birth : birth - prev) / 864e5;
+  const start = Math.max(1, Math.round(days / 3));
+  const mi = idx60(r.pillars[1].s, r.pillars[1].b), list = [];
+  for (let k = 1; k <= 8; k++) {
+    const i = (((mi + (forward ? k : -k)) % 60) + 60) % 60;
+    list.push({ age: start + (k - 1) * 10, s: i % 10, b: i % 12 });
+  }
+  return { forward, start, list };
 }

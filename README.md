@@ -15,3 +15,7 @@ npx serve .
 ## 구조
 - `assets/js/saju.js` 사주 계산 · `fortune.js` 오늘/띠/뽑기 · `compatibility.js` 궁합 · `storage.js` localStorage
 - `data/` 운세·띠·속담 문구 (JSON만 고치면 문구 수정 가능)
+
+## 절기 데이터
+`data/terms.json`: 1899~2101년 12절(소한~대설)의 KST 시각(MMDDHHmm 정수). 천문 계산으로 생성했으며 오차는 약 ±10분입니다.
+`assets/js/datepicker.js`: 생년월일 선택용 커스텀 달력.

@@ -1,5 +1,6 @@
-import { load, todayFortune, zodiacFortune, luckyDraw, hash, dateKey } from './fortune.js';
-import { calcSaju, summary, S, SH, B, BH, EN, EC, EH, ANIMALS, dayIdx, SE, BE } from './saju.js';
+import { load, todayFortune, zodiacFortune, luckyDraw, monthFortunes, hash, dateKey } from './fortune.js';
+import { initPickers, fmtDate, needDate } from './datepicker.js';
+import { calcSaju, summary, daewoon, setTerms, S, SH, B, BH, EN, EC, EH, ANIMALS, dayIdx, SE, BE } from './saju.js';
 import { match, KINDS } from './compatibility.js';
 import { getProfile, setProfile, clearProfile } from './storage.js';
 
@@ -12,17 +13,18 @@ const hourOpts = '<option value="-1">시간 모름</option>' + BH.split('').map(
   return `<option value="${i}">${B[i]}시 ${c} (${a}:30~${b}:30)</option>`;
 }).join('');
 
-function formHTML(id, p, btn) {
+function formHTML(id, p, btn, gender) {
   return `<form class="f" id="${id}">
-    <div><label for="${id}-d">생년월일 (양력)</label><input type="date" id="${id}-d" value="${p?.date || ''}" min="1900-01-01" max="${dateKey().length ? new Date().toISOString().slice(0, 10) : ''}" required></div>
+    <div><label id="${id}-dl">생년월일 (양력)</label><input type="hidden" id="${id}-d" value="${p?.date || ''}"><button type="button" class="dp-btn${p?.date ? ' filled' : ''}" data-for="${id}-d" aria-labelledby="${id}-dl">${fmtDate(p?.date)}</button></div>
     <div><label for="${id}-h">태어난 시간</label><select id="${id}-h">${hourOpts}</select></div>
+    ${gender ? `<div><label for="${id}-g">성별 (대운 계산에 사용)</label><select id="${id}-g"><option value="m">남</option><option value="f">여</option></select></div>` : ''}
     ${btn ? `<button class="btn" type="submit">${btn}</button>` : ''}</form>`;
 }
 function readForm(id) {
   const date = $(`#${id}-d`).value;
-  return date ? { date, hour: +$(`#${id}-h`).value } : null;
+  return date ? { date, hour: +$(`#${id}-h`).value, gender: $(`#${id}-g`)?.value || getProfile()?.gender || 'm' } : null;
 }
-function setHour(id, p) { if (p) $(`#${id}-h`).value = p.hour; }
+function setHour(id, p) { if (p) $(`#${id}-h`).value = p.hour; if (p && $(`#${id}-g`)) $(`#${id}-g`).value = p.gender || 'm'; }
 const calc = p => { const [y, m, d] = p.date.split('-').map(Number); return calcSaju(y, m, d, p.hour); };
 
 const stamp = (s, b) => `<div class="stamp ${EC[SE[s]]}">${SH[s]}</div><div class="stamp ${EC[BE[b]]}">${BH[b]}</div>`;
@@ -45,15 +47,37 @@ const routes = {
       <div class="stamps">${stamp(ti % 10, ti % 12)}</div><div class="name">${S[ti % 10]}${B[ti % 12]}일</div></div>`;
     if (!p) {
       view.innerHTML = hero + `<section class="blk"><h2>내 운세 보기</h2><p class="sub">생년월일을 한 번 입력하면 이 기기에 저장돼요.</p>${formHTML('pf', null, '오늘의 운세 보기')}</section>`;
-      $('#pf').onsubmit = e => { e.preventDefault(); setProfile(readForm('pf')); routes.today(); };
+      $('#pf').onsubmit = e => { e.preventDefault(); const q = readForm('pf'); if (!q) return needDate('pf'); setProfile(q); routes.today(); };
       return;
     }
     const f = todayFortune(calc(p), F, now), t = f.text;
-    view.innerHTML = hero + `<section class="blk"><div class="score"><b>${f.score}</b><span>점 · ${esc(f.relName)}</span></div><p>${esc(t.summary)}</p></section>
+    view.innerHTML = hero + `<section class="blk"><div class="score"><b>${f.score}</b><span>점 · ${esc(f.relName)}</span></div><p>${esc(t.summary)}</p>${f.note ? `<p class="sub">${esc(f.note)}</p>` : ''}</section>
       <section class="blk"><dl class="cat"><dt>재물</dt><dd>${esc(t.money)}</dd><dt>애정</dt><dd>${esc(t.love)}</dd><dt>일·학업</dt><dd>${esc(t.work)}</dd><dt>건강</dt><dd>${esc(t.health)}</dd></dl></section>
-      <section class="blk"><h3>오늘의 행운</h3><div class="chips"><span class="chip"><span class="dot" style="background:${f.hex}"></span>${f.color}색</span><span class="chip">숫자 ${f.nums.join(', ')}</span></div>
+      <section class="blk"><h3>오늘의 조언</h3><p>${esc(f.tip)}</p><h3 style="margin-top:14px">오늘의 행운</h3><div class="chips"><span class="chip"><span class="dot" style="background:${f.hex}"></span>${f.color}색</span><span class="chip">숫자 ${f.nums.join(', ')}</span></div>
       <div class="row"><button class="btn ghost" id="chg">생년월일 바꾸기</button></div></section>`;
     $('#chg').onclick = () => { clearProfile(); routes.today(); };
+  },
+
+  async month() {
+    const T = await load('saju'), p = getProfile();
+    if (!p) {
+      view.innerHTML = `<h2>월별 운세</h2><p class="sub">생년월일을 입력하면 올해와 내년의 월별 운세를 볼 수 있어요.</p>${formHTML('pf', null, '월별 운세 보기')}`;
+      $('#pf').onsubmit = e => { e.preventDefault(); const q = readForm('pf'); if (!q) return needDate('pf'); setProfile(q); routes.month(); };
+      return;
+    }
+    const me = calc(p), now = new Date(), cy = now.getFullYear();
+    let Y = cy;
+    const draw = () => {
+      const L = monthFortunes(me, Y, T);
+      const best = L.reduce((a, x) => (x.score > a.score ? x : a)), worst = L.reduce((a, x) => (x.score < a.score ? x : a));
+      view.innerHTML = `<h2>월별 운세</h2>
+        <div class="row" style="margin:0 0 12px">${[cy, cy + 1].map(v => `<button class="btn ${v === Y ? '' : 'ghost'}" data-y="${v}">${v}년</button>`).join('')}</div>
+        <p>가장 좋은 달은 <b>${best.m}월</b>(${best.score}점), 조심할 달은 <b>${worst.m}월</b>(${worst.score}점)이에요.</p>
+        <p class="sub">월은 절기(월주) 기준으로 각 달 중순을 봅니다.</p>` +
+        L.map(x => `<div class="mrow${Y === cy && x.m === now.getMonth() + 1 ? ' now' : ''}"><div class="mh"><b>${x.m}월</b><span class="chip">${S[x.s]}${B[x.b]}월</span><span class="chip">${T.godNames[x.rs].split('(')[0]}운</span><span class="mscore">${x.score}점</span></div><div class="mbar"><i style="width:${x.score}%"></i></div><p>${esc(x.text)}</p>${x.note ? `<p class="sub">${esc(x.note)}</p>` : ''}</div>`).join('');
+      view.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { Y = +b.dataset.y; draw(); });
+    };
+    draw();
   },
 
   async zodiac() {
@@ -71,16 +95,42 @@ const routes = {
   },
 
   async saju() {
-    const p = getProfile();
-    view.innerHTML = `<h2>나의 사주</h2>${formHTML('sf', p, '사주 보기')}<div id="res"></div>`;
+    const T = await load('saju'), p = getProfile();
+    view.innerHTML = `<h2>나의 사주</h2>${formHTML('sf', p, '사주 보기', true)}<div id="res"></div>`;
     setHour('sf', p);
+    const sec = (h, body) => `<section class="blk"><h3>${h}</h3>${body}</section>`;
+    const chips = a => `<div class="chips">${a.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>`;
+    const gn = i => T.godNames[i].split('(')[0];
+    const small = (s_, b_) => `<span class="chip"><b style="color:var(--${EC[SE[s_]]})">${SH[s_]}</b><b style="color:var(--${EC[BE[b_]]})">${BH[b_]}</b>${S[s_]}${B[b_]}</span>`;
     const show = q => {
-      const r = calc(q), s = summary(r);
-      $('#res').innerHTML = `<section class="blk"><h3>사주 팔자</h3>${pillarsHTML(r)}<p class="sub" style="margin-top:8px">${ANIMALS[r.animal]}띠</p></section>
-      <section class="blk"><h3>오행 분포</h3>${barHTML(r)}<p style="margin-top:8px">${esc(s.lackText)} 가장 강한 기운은 ${s.strong}입니다.</p></section>
-      <section class="blk"><h3>일간 풀이</h3><p>${esc(s.dmText)}</p></section>`;
+      const [y, m, d] = q.date.split('-').map(Number);
+      const r = calc(q), s = summary(r, T), dx = s.dm, dw = daewoon(y, m, d, q.gender || 'm', r), el = SE[r.dm];
+      const now = new Date(), nm = now.getMonth() + 1;
+      const age = now.getFullYear() - y - ((nm < m || (nm === m && now.getDate() < d)) ? 1 : 0);
+      const cur = dw.list.reduce((acc, x, i) => (age >= x.age ? i : acc), -1);
+      const dwHTML = `<p class="sub">${dw.forward ? '순행' : '역행'} 대운 · ${dw.start}세부터 10년마다 바뀌어요. 앞 5년은 천간, 뒤 5년은 지지의 영향이 커요.</p>` + dw.list.map((x, i) => {
+        const rs = (SE[x.s] - el + 5) % 5, rb = (BE[x.b] - el + 5) % 5;
+        return `<div style="padding:8px 0 8px ${i === cur ? 8 : 0}px;border-top:1px solid var(--line);${i === cur ? 'background:color-mix(in srgb,var(--ac) 12%,transparent)' : ''}"><div class="chips" style="margin:0 0 4px">${small(x.s, x.b)}<span class="chip">${x.age}~${x.age + 9}세</span>${i === cur ? '<span class="chip">지금</span>' : ''}</div><p style="margin:0"><b>${gn(rs)}운(앞)·${gn(rb)}운(뒤)</b> ${esc(T.daewoon[rs])}</p></div>`;
+      }).join('');
+      const yrHTML = [now.getFullYear(), now.getFullYear() + 1].map(Y => {
+        const i = (((Y - 4) % 60) + 60) % 60, s_ = i % 10, b_ = i % 12, rs = (SE[s_] - el + 5) % 5;
+        return `<div style="margin-bottom:10px"><div class="chips" style="margin:0 0 4px"><span class="chip">${Y}년</span>${small(s_, b_)}<span class="chip">${gn(rs)}운</span></div><p>${esc(T.yearly[rs])}</p></div>`;
+      }).join('');
+      const lk = r.cnt.indexOf(0) >= 0 ? r.cnt.indexOf(0) : r.cnt.indexOf(Math.min(...r.cnt)), L = T.lucky[lk];
+      $('#res').innerHTML =
+        sec('사주 팔자', `${pillarsHTML(r)}<p class="sub" style="margin-top:8px">${ANIMALS[r.animal]}띠 · ${s.season.name}</p>`) +
+        sec(dx.title, `<p>${esc(dx.trait)}</p>`) +
+        sec('강점과 약점', `<p class="sub" style="margin:0">강점</p>${chips(dx.strengths)}<p class="sub" style="margin:10px 0 0">약점</p>${chips(dx.weaknesses)}<p style="margin-top:10px"><b>조언</b> ${esc(dx.advice)}</p>`) +
+        sec('분야별 풀이', `<dl class="cat"><dt>연애</dt><dd>${esc(dx.love)}</dd><dt>직업</dt><dd>${esc(dx.work)}</dd><dt>재물</dt><dd>${esc(dx.money)}</dd><dt>건강</dt><dd>${esc(dx.health)}</dd></dl>`) +
+        sec('연애·배우자 자리 (일지)', `<p>${esc(T.spouse[r.pillars[2].b])}</p>`) +
+        sec('오행 분포', `${barHTML(r)}<p style="margin-top:8px">${esc(s.strong)}</p>${s.lack.map(t => `<p>${esc(t)}</p>`).join('')}`) +
+        sec('십성으로 본 성향', `<div class="chips">${s.gods.map((c, i) => `<span class="chip">${s.godNames[i]} ${c}</span>`).join('')}</div><p style="margin-top:8px">${esc(s.godText)}</p>`) +
+        sec('태어난 계절 · ' + s.season.name, `<p>${esc(s.season.text)}</p>`) +
+        sec('대운 흐름 (인생 10년 주기)', dwHTML) +
+        sec('올해와 내년의 운 (세운)', yrHTML) +
+        sec(`나를 보완하는 행운 요소 · ${EH[lk]} ${EN[lk]}`, `<div class="chips"><span class="chip">색 ${L.color}</span><span class="chip">방향 ${L.dir}</span><span class="chip">숫자 ${L.num}</span><span class="chip">음식 ${L.food}</span></div><p style="margin-top:8px">어울리는 분야: ${L.job}</p>`);
     };
-    $('#sf').onsubmit = e => { e.preventDefault(); const q = readForm('sf'); setProfile(q); show(q); };
+    $('#sf').onsubmit = e => { e.preventDefault(); const q = readForm('sf'); if (!q) return needDate('sf'); setProfile(q); show(q); };
     if (p) show(p);
   },
 
@@ -92,7 +142,7 @@ const routes = {
     setHour('ma', p);
     $('#go').onclick = () => {
       const a = readForm('ma'), b = readForm('mb');
-      if (!a || !b) { $('#res').innerHTML = '<p class="sub" style="margin-top:12px">두 사람의 생년월일을 모두 입력해 주세요.</p>'; return; }
+      if (!a || !b) { needDate(a ? 'mb' : 'ma'); $('#res').innerHTML = '<p class="sub" style="margin-top:12px">두 사람의 생년월일을 모두 입력해 주세요.</p>'; return; }
       const ra = calc(a), rb = calc(b), m = match(ra, rb, $('#kind').value);
       $('#res').innerHTML = `<section class="blk"><div class="big">${m.score}점</div><h3 style="margin-top:8px">${m.tier}</h3>
         <ul class="notes">${m.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul><p><b>${esc($('#kind').value)} 팁:</b> ${esc(m.tip)}</p></section>`;
@@ -128,10 +178,12 @@ const routes = {
 };
 
 async function render() {
+  try { setTerms(await load('terms')); } catch (e) { /* 근사 절기 사용 */ }
   const name = location.hash.slice(1) in routes ? location.hash.slice(1) : 'today';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + name));
   try { await routes[name](); window.scrollTo(0, 0); }
   catch (e) { view.innerHTML = `<p>페이지를 불러오지 못했어요. 로컬에서는 파일을 직접 열지 말고 서버(예: npx serve)로 실행해 주세요.<br><span class="sub">${esc(e.message)}</span></p>`; }
 }
+new MutationObserver(() => initPickers(view)).observe(view, { childList: true });
 addEventListener('hashchange', render);
 render();
