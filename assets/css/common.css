@@ -1,0 +1,18 @@
+:root{
+  --bg:#eef1f7;--panel:#fff;--tx:#1c2033;--sub:#5c647f;--line:#d9deea;--ac:#a8741a;--on-ac:#fff;
+  --wood:#3f8a54;--fire:#d4493c;--earth:#b98a2c;--metal:#7f8aa0;--water:#2f64ad;
+  --serif:"Gowun Batang","Noto Serif KR",serif;--sans:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1324;--panel:#171c33;--tx:#e9ebf5;--sub:#8e95b3;--line:#2a3050;--ac:#e2b857;--on-ac:#1a1400}}
+:root[data-theme="dark"]{--bg:#0f1324;--panel:#171c33;--tx:#e9ebf5;--sub:#8e95b3;--line:#2a3050;--ac:#e2b857;--on-ac:#1a1400}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.75 var(--sans);-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--serif);margin:0 0 .5em;line-height:1.35}
+p{margin:0 0 .8em}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.wood{background:var(--wood)}.fire{background:var(--fire)}.earth{background:var(--earth)}.metal{background:var(--metal)}.water{background:var(--water)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
