@@ -1,8 +1,8 @@
-import { load, todayFortune, zodiacFortune, luckyDraw, monthFortunes, hash, dateKey } from './fortune.js';
-import { initPickers, fmtDate, needDate } from './datepicker.js';
-import { calcSaju, summary, daewoon, setTerms, S, SH, B, BH, EN, EC, EH, ANIMALS, dayIdx, SE, BE } from './saju.js';
-import { match, KINDS } from './compatibility.js';
-import { getProfile, setProfile, clearProfile } from './storage.js';
+import { load, todayFortune, zodiacFortune, luckyDraw, monthFortunes, hash, dateKey } from './fortune.js?v=5';
+import { initPickers, fmtDate, needDate } from './datepicker.js?v=5';
+import { calcSaju, summary, daewoon, setTerms, S, SH, B, BH, EN, EC, EH, ANIMALS, dayIdx, SE, BE } from './saju.js?v=5';
+import { match, KINDS } from './compatibility.js?v=5';
+import { getProfile, setProfile, clearProfile } from './storage.js?v=5';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');

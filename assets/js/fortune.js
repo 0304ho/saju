@@ -1,9 +1,9 @@
-import { dayIdx, calcSaju, SE, BE, EN } from './saju.js';
+import { dayIdx, calcSaju, SE, BE, EN } from './saju.js?v=5';
 
 const cache = {};
 export async function load(name) {
   if (!cache[name]) {
-    const res = await fetch(`data/${name}.json`);
+    const res = await fetch(`data/${name}.json?v=5`);
     if (!res.ok) throw new Error(`${name}.json을 불러오지 못했어요`);
     cache[name] = await res.json();
   }

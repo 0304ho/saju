@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/common.css">
-<link rel="stylesheet" href="assets/css/main.css">
+<link rel="stylesheet" href="assets/css/common.css?v=5">
+<link rel="stylesheet" href="assets/css/main.css?v=5">
 </head>
 <body>
 <header class="top">
@@ -19,7 +19,8 @@
   </nav>
 </header>
 <main id="view" aria-live="polite"></main>
-<footer class="foot">재미로 보는 풀이입니다. 절기는 근사 날짜로 계산하며 중요한 결정의 근거로 삼지 마세요.</footer>
-<script type="module" src="assets/js/main.js"></script>
+<footer class="foot">v5 · 재미로 보는 풀이입니다. 절기는 근사 날짜로 계산하며 중요한 결정의 근거로 삼지 마세요.</footer>
+<script>addEventListener("error",function(){var v=document.getElementById("view");if(v&&!v.children.length)v.innerHTML="<p>화면을 불러오지 못했어요. 모든 파일이 올라갔는지 확인하고 Ctrl+Shift+R로 새로고침해 주세요.</p>"},true)</script>
+<script type="module" src="assets/js/main.js?v=5"></script>
 </body>
 </html>

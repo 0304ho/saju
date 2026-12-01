@@ -1,4 +1,4 @@
-import { SE, EN } from './saju.js';
+import { SE, EN } from './saju.js?v=5';
 
 const HAP = [[0, 1], [2, 11], [3, 10], [4, 9], [5, 8], [6, 7]];
 const SAM = [[8, 0, 4], [11, 3, 7], [2, 6, 10], [5, 9, 1]];
